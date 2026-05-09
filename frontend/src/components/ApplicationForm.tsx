@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { projectAPI, numberTypeAPI, applicationAPI, settingsAPI, metadataAPI } from '../services';
+import { projectAPI, applicationAPI, settingsAPI, metadataAPI } from '../services';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -12,15 +12,6 @@ interface ProjectItem {
   id: number;
   code: string;
   name: string;
-  status: string;
-  created_at: string;
-}
-
-interface NumberTypeItem {
-  id: number;
-  type_code: string;
-  type_name: string;
-  description?: string;
   status: string;
   created_at: string;
 }
@@ -63,16 +54,13 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
   });
 
   const [projects, setProjects] = useState<ProjectItem[]>([]);
-  const [numberTypes, setNumberTypes] = useState<NumberTypeItem[]>([]);
   const [subsystems, setSubsystems] = useState<SubsystemItem[]>([]);
   const [techClasses, setTechClasses] = useState<TechClassItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showProjectRequest, setShowProjectRequest] = useState(false);
-  const [showNumberTypeRequest, setShowNumberTypeRequest] = useState(false);
   const [newProject, setNewProject] = useState({ project_code: '', project_name: '' });
-  const [newNumberType, setNewNumberType] = useState({ type_code: '', type_name: '', description: '' });
   const [requestLoading, setRequestLoading] = useState(false);
 
   // 功能开关状态
@@ -155,14 +143,12 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [projectsRes, numberTypesRes, subsystemsRes, techClassesRes] = await Promise.all([
+        const [projectsRes, subsystemsRes, techClassesRes] = await Promise.all([
           projectAPI.getAll('approved,pending'),
-          numberTypeAPI.getAll('approved,pending'),
           metadataAPI.getSubsystems(),
           metadataAPI.getTechClasses(formData.category),
         ]);
         setProjects((projectsRes as { data: ProjectItem[] }).data || []);
-        setNumberTypes((numberTypesRes as { data: NumberTypeItem[] }).data || []);
         setSubsystems((subsystemsRes as { data: SubsystemItem[] }).data || []);
         setTechClasses((techClassesRes as { data: TechClassItem[] }).data || []);
       } catch {
@@ -203,32 +189,6 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
       // 刷新项目列表（包括 pending）
       const res = await projectAPI.getAll('approved,pending');
       setProjects((res as { data: ProjectItem[] }).data || []);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : '申请失败');
-    } finally {
-      setRequestLoading(false);
-    }
-  };
-
-  const handleNumberTypeRequest = async () => {
-    if (!newNumberType.type_code.trim()) {
-      setError('请填写类型代码');
-      return;
-    }
-    setRequestLoading(true);
-    try {
-      await numberTypeAPI.request({
-        type_code: newNumberType.type_code,
-        type_name: newNumberType.type_name,
-        description: newNumberType.description,
-        applicant_name: formData.applicant_name || '匿名用户',
-      });
-      setNewNumberType({ type_code: '', type_name: '', description: '' });
-      setShowNumberTypeRequest(false);
-      setError(null);
-      // 刷新编号类型列表（包括 pending）
-      const res = await numberTypeAPI.getAll('approved,pending');
-      setNumberTypes((res as { data: NumberTypeItem[] }).data || []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '申请失败');
     } finally {

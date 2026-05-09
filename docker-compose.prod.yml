@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   app:
     image: crpi-yl4pb9sg5y2myg6f.cn-hangzhou.personal.cr.aliyuncs.com/9992099/change_number_system:latest

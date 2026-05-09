@@ -46,6 +46,14 @@ function initTestSchema(db) {
   `);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS subsystems (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      description TEXT
+    );
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS tech_classes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       code TEXT UNIQUE NOT NULL,
@@ -102,6 +110,33 @@ function initTestSchema(db) {
   `);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS subsystem_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      code TEXT NOT NULL,
+      description TEXT,
+      status TEXT DEFAULT 'pending' CHECK(status IN ('approved', 'pending', 'rejected')),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      reviewed_at DATETIME,
+      reviewer_note TEXT
+    );
+  `);
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS tech_class_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      code TEXT NOT NULL,
+      name TEXT,
+      category TEXT CHECK(category IN ('DMR', 'CTD', 'ALL')),
+      status TEXT DEFAULT 'pending' CHECK(status IN ('approved', 'pending', 'rejected')),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      reviewed_at DATETIME,
+      reviewer_note TEXT
+    );
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS admins (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT UNIQUE NOT NULL,
@@ -127,6 +162,8 @@ function initTestSchema(db) {
   `);
   insertSetting.run('allow_request_project', 'false', '允许用户申请新项目代号');
   insertSetting.run('allow_request_number_type', 'false', '允许用户申请新编号类型');
+  insertSetting.run('allow_request_subsystem', 'false', '允许用户申请新子系统');
+  insertSetting.run('allow_request_tech_class', 'false', '允许用户申请新技术类别');
 }
 
 /**

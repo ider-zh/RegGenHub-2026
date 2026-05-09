@@ -82,8 +82,31 @@ async function createApplication(req, res) {
       secondary_serial
     } = req.body;
 
-    if (!applicant_name || !project_code || !number_type) {
-      return errorResponse(res, 400, '申请人、项目代号和编号类型不能为空');
+    // 基础验证
+    if (!applicant_name) {
+      return errorResponse(res, 400, '申请人姓名不能为空');
+    }
+
+    // 根据分类进行针对性验证
+    if (category) {
+      if (category === 'DMR') {
+        if (!project_code || !tech_class || !keyword) {
+          return errorResponse(res, 400, 'DMR 申请必填字段 (项目、技术类别、关键字) 缺失');
+        }
+      } else if (category === 'DHF') {
+        if (!project_code || !dev_phase || !subsystem) {
+          return errorResponse(res, 400, 'DHF 申请必填字段 (项目、开发阶段、子系统) 缺失');
+        }
+      } else if (category === 'CTD') {
+        if (!tech_class || !keyword) {
+          return errorResponse(res, 400, 'CTD 申请必填字段 (技术类别、关键字) 缺失');
+        }
+      }
+    } else {
+      // 传统模式逻辑
+      if (!project_code || !number_type) {
+        return errorResponse(res, 400, '项目代号和编号类型不能为空');
+      }
     }
 
     // 人机验证（如果提供了 capToken）
@@ -115,34 +138,39 @@ async function createApplication(req, res) {
       }
     }
 
-    // 验证项目代号是否存在（允许 approved 和 pending 状态）
-    const project = db.prepare(
-      'SELECT * FROM projects WHERE code = ? AND status IN (?, ?)'
-    ).get(project_code, 'approved', 'pending');
-    if (!project) {
-      // 检查是否是 rejected 状态
-      const rejectedProject = db.prepare(
-        'SELECT * FROM projects WHERE code = ? AND status = ?'
-      ).get(project_code, 'rejected');
-      if (rejectedProject) {
-        return errorResponse(res, 400, '该项目代号未通过审核，无法提交申请');
+    // 验证项目代号是否存在 (CTD 不需要项目代号)
+    if (project_code) {
+      const project = db.prepare(
+        'SELECT * FROM projects WHERE code = ? AND status IN (?, ?)'
+      ).get(project_code, 'approved', 'pending');
+      
+      if (!project) {
+        // 检查是否是 rejected 状态
+        const rejectedProject = db.prepare(
+          'SELECT * FROM projects WHERE code = ? AND status = ?'
+        ).get(project_code, 'rejected');
+        if (rejectedProject) {
+          return errorResponse(res, 400, '该项目代号未通过审核，无法提交申请');
+        }
+        return errorResponse(res, 400, '项目代号不存在');
       }
-      return errorResponse(res, 400, '项目代号不存在');
     }
 
-    // 验证编号类型是否存在（允许 approved 和 pending 状态）
-    const numberType = db.prepare(
-      'SELECT * FROM number_types WHERE type_code = ? AND status IN (?, ?)'
-    ).get(number_type, 'approved', 'pending');
-    if (!numberType) {
-      // 检查是否是 rejected 状态
-      const rejectedNumberType = db.prepare(
-        'SELECT * FROM number_types WHERE type_code = ? AND status = ?'
-      ).get(number_type, 'rejected');
-      if (rejectedNumberType) {
-        return errorResponse(res, 400, '该编号类型未通过审核，无法提交申请');
+    // 验证编号类型是否存在 (仅传统模式需要验证 number_types 表)
+    if (!category && number_type) {
+      const nt = db.prepare(
+        'SELECT * FROM number_types WHERE type_code = ? AND status IN (?, ?)'
+      ).get(number_type, 'approved', 'pending');
+      if (!nt) {
+        // 检查是否是 rejected 状态
+        const rejectedNumberType = db.prepare(
+          'SELECT * FROM number_types WHERE type_code = ? AND status = ?'
+        ).get(number_type, 'rejected');
+        if (rejectedNumberType) {
+          return errorResponse(res, 400, '该编号类型未通过审核，无法提交申请');
+        }
+        return errorResponse(res, 400, '编号类型不存在');
       }
-      return errorResponse(res, 400, '编号类型不存在');
     }
 
     // 生成流水号
