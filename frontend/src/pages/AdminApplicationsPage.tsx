@@ -450,6 +450,7 @@ export function AdminApplicationsPage() {
                           />
                         </th>
                         <th className="h-12 px-4 text-left font-medium whitespace-nowrap">完整编号</th>
+                        <th className="h-12 px-4 text-left font-medium whitespace-nowrap">分类/详情</th>
                         <th
                           className="h-12 px-4 text-left font-medium whitespace-nowrap cursor-pointer hover:bg-muted/80 transition-colors select-none"
                           onClick={() => toggleSort('applicant_name')}
@@ -485,6 +486,20 @@ export function AdminApplicationsPage() {
                           </td>
                           <td className="p-4 whitespace-nowrap">
                             <Badge variant="default">{app.full_number}</Badge>
+                          </td>
+                          <td className="p-4 whitespace-nowrap">
+                            {app.category ? (
+                              <div className="flex flex-col gap-1">
+                                <Badge variant="outline" className="w-fit">{app.category}</Badge>
+                                <span className="text-xs text-muted-foreground">
+                                  {[app.tech_class, app.keyword, app.dev_phase, app.subsystem]
+                                    .filter(Boolean)
+                                    .join(' / ')}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
                           </td>
                           <td className="p-4 whitespace-nowrap">{app.applicant_name}</td>
                           <td className="p-4 whitespace-nowrap">{app.project_code}</td>

@@ -395,7 +395,11 @@ function exportCSV(req, res) {
     const applications = db.prepare('SELECT * FROM applications ORDER BY created_at DESC').all();
 
     // CSV 头部
-    const headers = ['ID', '申请人', '申请人类型', '项目代号', '编号类型', '流水号', '完整编号', 'IP 地址', '申请时间'];
+    const headers = [
+      'ID', '申请人', '申请人类型', '项目代号', '编号类型', 
+      '分类', '技术分类', '关键字', '开发阶段', '子系统', 
+      '流水号', '二级流水号', '完整编号', 'IP 地址', '申请时间'
+    ];
     
     // CSV 内容
     const rows = applications.map(app => [
@@ -404,7 +408,13 @@ function exportCSV(req, res) {
       app.applicant_type || '',
       app.project_code,
       app.number_type,
+      app.category || '',
+      app.tech_class || '',
+      app.keyword || '',
+      app.dev_phase || '',
+      app.subsystem || '',
       app.serial_number,
+      app.secondary_serial || '',
       app.full_number,
       app.ip_address || '',
       app.created_at,
@@ -413,7 +423,7 @@ function exportCSV(req, res) {
     // 构建 CSV 字符串
     const csvContent = [
       headers.join(','),
-      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      ...rows.map(row => row.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
     ].join('\n');
 
     // UTF-8 BOM

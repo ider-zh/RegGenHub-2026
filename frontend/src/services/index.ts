@@ -32,7 +32,13 @@ export interface Application {
   applicant_type?: string;
   project_code: string;
   number_type: string;
+  category?: string;
+  tech_class?: string;
+  keyword?: string;
+  dev_phase?: string;
+  subsystem?: string;
   serial_number: number;
+  secondary_serial?: number;
   full_number: string;
   ip_address?: string;
   created_at: string;
