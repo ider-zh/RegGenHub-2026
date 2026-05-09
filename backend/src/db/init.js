@@ -144,8 +144,6 @@ function migrateApplications() {
   }
 }
 
-migrateApplications();
-
 // 创建申请记录表
 db.exec(`
   CREATE TABLE IF NOT EXISTS applications (
@@ -166,6 +164,8 @@ db.exec(`
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 `);
+
+migrateApplications();
 
 // 创建用户项目代号申请表
 db.exec(`
@@ -189,6 +189,35 @@ db.exec(`
     type_code TEXT NOT NULL,
     type_name TEXT NOT NULL,
     description TEXT,
+    status TEXT DEFAULT 'pending' CHECK(status IN ('approved', 'pending', 'rejected')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME,
+    reviewer_note TEXT
+  );
+`);
+
+// 创建用户子系统申请表
+db.exec(`
+  CREATE TABLE IF NOT EXISTS subsystem_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    code TEXT NOT NULL,
+    description TEXT,
+    status TEXT DEFAULT 'pending' CHECK(status IN ('approved', 'pending', 'rejected')),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME,
+    reviewer_note TEXT
+  );
+`);
+
+// 创建用户技术类别申请表
+db.exec(`
+  CREATE TABLE IF NOT EXISTS tech_class_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    code TEXT NOT NULL,
+    name TEXT,
+    category TEXT CHECK(category IN ('DMR', 'CTD', 'ALL')),
     status TEXT DEFAULT 'pending' CHECK(status IN ('approved', 'pending', 'rejected')),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     reviewed_at DATETIME,
@@ -286,12 +315,14 @@ const insertPresets = db.transaction(() => {
   `);
   insertSetting.run('allow_request_project', 'false', '允许用户申请新项目代号');
   insertSetting.run('allow_request_number_type', 'false', '允许用户申请新编号类型');
+  insertSetting.run('allow_request_subsystem', 'false', '允许用户申请新子系统');
+  insertSetting.run('allow_request_tech_class', 'false', '允许用户申请新技术类别');
 });
 
 insertPresets();
 
 console.log('Database initialized successfully with WAL mode');
-console.log('Tables created: projects, number_types, subsystems, tech_classes, applications, project_requests, number_type_requests, admins, cap_challenges, cap_tokens, system_settings');
-console.log('Preset data inserted: 3 projects, 3 number types, 4 subsystems, 5 tech classes, 2 feature toggles');
+console.log('Tables created: projects, number_types, subsystems, tech_classes, applications, project_requests, number_type_requests, subsystem_requests, tech_class_requests, admins, cap_challenges, cap_tokens, system_settings');
+console.log('Preset data inserted: 3 projects, 3 number types, 4 subsystems, 5 tech classes, 4 feature toggles');
 
 module.exports = db;
