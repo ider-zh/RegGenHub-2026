@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { applicationAPI, projectAPI, numberTypeAPI } from '../services';
+import { applicationAPI, projectAPI, numberTypeAPI, metadataAPI } from '../services';
 import type { Project, NumberType } from '../services';
 import { Layout } from '../components/Layout';
 import { Button } from '../components/ui/button';
@@ -23,6 +23,8 @@ export function AdminDashboard() {
   const [stats, setStats] = useState<StatsData | null>(null);
   const [pendingProjects, setPendingProjects] = useState(0);
   const [pendingNumberTypes, setPendingNumberTypes] = useState(0);
+  const [pendingSubsystems, setPendingSubsystems] = useState(0);
+  const [pendingTechClasses, setPendingTechClasses] = useState(0);
   const [loading, setLoading] = useState(true);
 
   // 功能开关状态
@@ -48,16 +50,20 @@ export function AdminDashboard() {
 
     const loadData = async () => {
       try {
-        const [statsRes, projectsRes, numberTypesRes, togglesRes, cooldownRes] = await Promise.all([
+        const [statsRes, projectsRes, numberTypesRes, subsystemsRes, techClassesRes, togglesRes, cooldownRes] = await Promise.all([
           applicationAPI.getStats(),
           projectAPI.getAll('pending'),
           numberTypeAPI.getAll('pending'),
+          metadataAPI.getPendingSubsystems(),
+          metadataAPI.getPendingTechClasses(),
           settingsAPI.getFeatureToggles(),
           settingsAPI.getCooldown(),
         ]);
         setStats((statsRes as { data: StatsData }).data || null);
         setPendingProjects(((projectsRes as { data: Project[] }).data || []).length);
         setPendingNumberTypes(((numberTypesRes as { data: NumberType[] }).data || []).length);
+        setPendingSubsystems(((subsystemsRes as { data: any[] }).data || []).length);
+        setPendingTechClasses(((techClassesRes as { data: any[] }).data || []).length);
         const togglesData = (togglesRes as { data: FeatureToggles }).data;
         if (togglesData) {
           setFeatureToggles(togglesData);
@@ -205,8 +211,8 @@ export function AdminDashboard() {
                 <Button variant="outline" className="w-full h-20 flex flex-col items-center justify-center gap-2">
                   <span className="text-2xl">📋</span>
                   <span>审核申请</span>
-                  {(pendingProjects + pendingNumberTypes) > 0 && (
-                    <Badge variant="destructive">{pendingProjects + pendingNumberTypes} 待审核</Badge>
+                  {(pendingProjects + pendingNumberTypes + pendingSubsystems + pendingTechClasses) > 0 && (
+                    <Badge variant="destructive">{pendingProjects + pendingNumberTypes + pendingSubsystems + pendingTechClasses} 待审核</Badge>
                   )}
                 </Button>
               </Link>
@@ -220,6 +226,18 @@ export function AdminDashboard() {
                 <Button variant="outline" className="w-full h-20 flex flex-col items-center justify-center gap-2">
                   <span className="text-2xl">🏷️</span>
                   <span>编号类型管理</span>
+                </Button>
+              </Link>
+              <Link to="/admin/subsystems">
+                <Button variant="outline" className="w-full h-20 flex flex-col items-center justify-center gap-2">
+                  <span className="text-2xl">🔧</span>
+                  <span>子系统管理</span>
+                </Button>
+              </Link>
+              <Link to="/admin/tech-classes">
+                <Button variant="outline" className="w-full h-20 flex flex-col items-center justify-center gap-2">
+                  <span className="text-2xl">⚙️</span>
+                  <span>技术类别管理</span>
                 </Button>
               </Link>
             </div>

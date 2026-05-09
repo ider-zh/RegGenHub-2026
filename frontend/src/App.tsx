@@ -6,6 +6,8 @@ import { AdminDashboard } from './pages/AdminDashboard';
 import { ReviewPage } from './pages/ReviewPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { NumberTypesPage } from './pages/NumberTypesPage';
+import { SubsystemsPage } from './pages/SubsystemsPage';
+import { TechClassesPage } from './pages/TechClassesPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { AdminApplicationsPage } from './pages/AdminApplicationsPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -46,6 +48,22 @@ function App() {
             element={
               <ProtectedRoute>
                 <NumberTypesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/subsystems"
+            element={
+              <ProtectedRoute>
+                <SubsystemsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/tech-classes"
+            element={
+              <ProtectedRoute>
+                <TechClassesPage />
               </ProtectedRoute>
             }
           />
