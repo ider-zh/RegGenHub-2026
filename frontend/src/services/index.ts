@@ -38,6 +38,8 @@ export interface Application {
   created_at: string;
 }
 
+export * from './metadataService';
+
 export const projectAPI = {
   getAll: (status?: string) => {
     const params = status ? { status } : undefined;
@@ -70,7 +72,18 @@ export const numberTypeAPI = {
 };
 
 export const applicationAPI = {
-  create: (data: { applicant_name: string; project_code: string; number_type: string }) =>
+  create: (data: { 
+    applicant_name: string; 
+    project_code?: string; 
+    number_type?: string;
+    category: string;
+    tech_class?: string;
+    keyword?: string;
+    dev_phase?: string;
+    subsystem?: string;
+    secondary_serial?: string;
+    capToken: string;
+  }) =>
     api.post('/applications', data),
   getAll: (params: { page?: number; limit?: number; keyword?: string; project_code?: string; number_type?: string; start_date?: string; end_date?: string; applicant_name?: string; ip_address?: string; sort_by?: string; sort_order?: string }) => api.get('/applications', { params }),
   getStats: () => api.get('/applications/stats'),

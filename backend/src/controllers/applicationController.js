@@ -9,7 +9,7 @@ let COOLDOWN_SECONDS = 10;
  * 设置冷却时间（管理员配置）
  */
 function setCooldownSeconds(seconds) {
-  if (seconds >= 5 && seconds <= 60) {
+  if (seconds >= 0 && seconds <= 60) {
     COOLDOWN_SECONDS = seconds;
   }
 }
@@ -24,10 +24,34 @@ function getCooldownSeconds() {
 /**
  * 生成流水号
  */
-function generateSerialNumber(db, numberType, projectCode) {
+function generateSerialNumber(db, criteria) {
+  const { category, project_code, tech_class, keyword, number_type } = criteria;
+
+  if (category === 'DHF') {
+    const result = db.prepare(
+      'SELECT MAX(serial_number) as maxSerial FROM applications WHERE category = ? AND project_code = ?'
+    ).get('DHF', project_code);
+    return (result.maxSerial || 0) + 1;
+  }
+
+  if (category === 'DMR') {
+    const result = db.prepare(
+      'SELECT MAX(serial_number) as maxSerial FROM applications WHERE category = ? AND tech_class = ? AND keyword = ? AND project_code = ?'
+    ).get('DMR', tech_class, keyword, project_code);
+    return (result.maxSerial || 0) + 1;
+  }
+
+  if (category === 'CTD') {
+    const result = db.prepare(
+      'SELECT MAX(serial_number) as maxSerial FROM applications WHERE category = ? AND tech_class = ? AND keyword = ?'
+    ).get('CTD', tech_class, keyword);
+    return (result.maxSerial || 0) + 1;
+  }
+
+  // 传统模式逻辑
   const result = db.prepare(
-    'SELECT MAX(serial_number) as maxSerial FROM applications WHERE number_type = ? AND project_code = ?'
-  ).get(numberType, projectCode);
+    'SELECT MAX(serial_number) as maxSerial FROM applications WHERE number_type = ? AND project_code = ? AND category IS NULL'
+  ).get(number_type, project_code);
 
   const nextSerial = (result.maxSerial || 0) + 1;
   return nextSerial;
@@ -45,7 +69,18 @@ function formatSerialNumber(serial) {
  */
 async function createApplication(req, res) {
   try {
-    const { applicant_name, project_code, number_type, capToken } = req.body;
+    const { 
+      applicant_name, 
+      project_code, 
+      number_type, 
+      capToken,
+      category,
+      tech_class,
+      keyword,
+      dev_phase,
+      subsystem,
+      secondary_serial
+    } = req.body;
 
     if (!applicant_name || !project_code || !number_type) {
       return errorResponse(res, 400, '申请人、项目代号和编号类型不能为空');
@@ -111,17 +146,41 @@ async function createApplication(req, res) {
     }
 
     // 生成流水号
-    const serialNumber = generateSerialNumber(db, number_type, project_code);
-    const formattedSerial = formatSerialNumber(serialNumber);
-    const fullNumber = `${number_type}-${project_code}-${formattedSerial}`;
+    const serialNumber = generateSerialNumber(db, { category, project_code, tech_class, keyword, number_type });
+    
+    let fullNumber;
+    if (category === 'DMR') {
+      fullNumber = `${tech_class}-${keyword}-${project_code}-${String(serialNumber).padStart(2, '0')}`;
+    } else if (category === 'DHF') {
+      fullNumber = `DHF-${project_code}-${dev_phase}-${subsystem}-${String(serialNumber).padStart(4, '0')}`;
+    } else if (category === 'CTD') {
+      fullNumber = `${tech_class}-${keyword}-${String(serialNumber).padStart(2, '0')}`;
+    } else {
+      // 传统模式
+      const formattedSerial = formatSerialNumber(serialNumber);
+      fullNumber = `${number_type}-${project_code}-${formattedSerial}`;
+    }
+
+    // 附加二级流水号（如果存在）
+    if (secondary_serial !== undefined && secondary_serial !== null && secondary_serial !== '') {
+      fullNumber += `-${String(secondary_serial).padStart(2, '0')}`;
+    }
 
     // 获取 IP
     const ipAddress = getClientIP(req);
 
     // 插入记录
     const result = db.prepare(
-      'INSERT INTO applications (applicant_name, applicant_type, project_code, number_type, serial_number, full_number, ip_address) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run(applicant_name, '', project_code, number_type, serialNumber, fullNumber, ipAddress);
+      `INSERT INTO applications (
+        applicant_name, applicant_type, project_code, number_type, 
+        category, tech_class, keyword, dev_phase, subsystem, 
+        serial_number, secondary_serial, full_number, ip_address
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      applicant_name, '', project_code, number_type, 
+      category || null, tech_class || null, keyword || null, dev_phase || null, subsystem || null,
+      serialNumber, secondary_serial || null, fullNumber, ipAddress
+    );
 
     const application = db.prepare('SELECT * FROM applications WHERE id = ?').get(result.lastInsertRowid);
     return successResponse(res, application, '申请成功');

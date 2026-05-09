@@ -46,13 +46,28 @@ function initTestSchema(db) {
   `);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS tech_classes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      name TEXT,
+      category TEXT CHECK(category IN ('DMR', 'CTD', 'ALL'))
+    );
+  `);
+
+  db.exec(`
     CREATE TABLE IF NOT EXISTS applications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       applicant_name TEXT NOT NULL,
       applicant_type TEXT,
       project_code TEXT NOT NULL,
       number_type TEXT NOT NULL,
+      category TEXT,
+      tech_class TEXT,
+      keyword TEXT,
+      dev_phase TEXT,
+      subsystem TEXT,
       serial_number INTEGER NOT NULL,
+      secondary_serial INTEGER,
       full_number TEXT NOT NULL,
       ip_address TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP

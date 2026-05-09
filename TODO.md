@@ -1,0 +1,5 @@
+- [ ] Task 1: Database Schema Migration
+- [ ] Task 2: Backend - Metadata Management APIs
+- [ ] Task 3: Backend - New Numbering Logic
+- [ ] Task 4: Frontend - Refactor Application Form
+- [ ] Task 5: Frontend - Admin & Export Updates

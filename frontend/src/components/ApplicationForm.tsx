@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { projectAPI, numberTypeAPI, applicationAPI, settingsAPI } from '../services';
+import { projectAPI, numberTypeAPI, applicationAPI, settingsAPI, metadataAPI } from '../services';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -25,6 +25,19 @@ interface NumberTypeItem {
   created_at: string;
 }
 
+interface SubsystemItem {
+  id: number;
+  code: string;
+  description?: string;
+}
+
+interface TechClassItem {
+  id: number;
+  code: string;
+  name: string;
+  category: string;
+}
+
 interface FeatureToggles {
   allow_request_project: boolean;
   allow_request_number_type: boolean;
@@ -34,15 +47,25 @@ interface ApplicationFormProps {
   onApplicationSubmitted?: () => void;
 }
 
+const DEV_PHASES = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'];
+
 export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps) {
   const [formData, setFormData] = useState({
     applicant_name: '',
     project_code: '',
     number_type: '',
+    category: 'DMR',
+    tech_class: '',
+    keyword: '',
+    dev_phase: '',
+    subsystem: '',
+    secondary_serial: '',
   });
 
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [numberTypes, setNumberTypes] = useState<NumberTypeItem[]>([]);
+  const [subsystems, setSubsystems] = useState<SubsystemItem[]>([]);
+  const [techClasses, setTechClasses] = useState<TechClassItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +93,29 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
 
   // 复制状态
   const [copiedNumber, setCopiedNumber] = useState<string | null>(null);
+
+  const getPreviewNumber = useCallback(() => {
+    const { category, project_code, tech_class, keyword, dev_phase, subsystem, secondary_serial } = formData;
+    let base = '';
+    let serial = '';
+
+    if (category === 'DMR') {
+      base = `${tech_class || 'CLASS'}-${keyword || 'KEYWORD'}-${project_code || 'PROJ'}`;
+      serial = '01';
+    } else if (category === 'DHF') {
+      base = `DHF-${project_code || 'PROJ'}-${dev_phase || 'PHASE'}-${subsystem || 'SUBSYS'}`;
+      serial = '0001';
+    } else if (category === 'CTD') {
+      base = `${tech_class || 'CLASS'}-${keyword || 'KEYWORD'}`;
+      serial = '01';
+    }
+
+    let result = `${base}-${serial}`;
+    if (secondary_serial) {
+      result += `-${secondary_serial.padStart(2, '0')}`;
+    }
+    return result;
+  }, [formData]);
   
   // 验证码组件的 key，用于强制重新渲染以重置状态
   const [captchaKey, setCaptchaKey] = useState(0);
@@ -109,19 +155,23 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [projectsRes, numberTypesRes] = await Promise.all([
+        const [projectsRes, numberTypesRes, subsystemsRes, techClassesRes] = await Promise.all([
           projectAPI.getAll('approved,pending'),
           numberTypeAPI.getAll('approved,pending'),
+          metadataAPI.getSubsystems(),
+          metadataAPI.getTechClasses(formData.category),
         ]);
         setProjects((projectsRes as { data: ProjectItem[] }).data || []);
         setNumberTypes((numberTypesRes as { data: NumberTypeItem[] }).data || []);
+        setSubsystems((subsystemsRes as { data: SubsystemItem[] }).data || []);
+        setTechClasses((techClassesRes as { data: TechClassItem[] }).data || []);
       } catch {
         setError('加载数据失败');
       }
     };
     loadData();
     loadFeatureToggles();
-  }, [loadFeatureToggles]);
+  }, [loadFeatureToggles, formData.category]);
 
   // 从 localStorage 加载缓存
   useEffect(() => {
@@ -225,9 +275,28 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.applicant_name || !formData.project_code || !formData.number_type) {
-      setError('请填写所有必填字段');
+    const { applicant_name, category, project_code, tech_class, keyword, dev_phase, subsystem } = formData;
+
+    if (!applicant_name) {
+      setError('请填写申请人姓名');
       return;
+    }
+
+    if (category === 'DMR') {
+      if (!project_code || !tech_class || !keyword) {
+        setError('请填写 DMR 必填字段 (项目、技术类别、关键字)');
+        return;
+      }
+    } else if (category === 'DHF') {
+      if (!project_code || !dev_phase || !subsystem) {
+        setError('请填写 DHF 必填字段 (项目、开发阶段、子系统)');
+        return;
+      }
+    } else if (category === 'CTD') {
+      if (!tech_class || !keyword) {
+        setError('请填写 CTD 必填字段 (技术类别、关键字)');
+        return;
+      }
     }
 
     if (!capToken) {
@@ -251,7 +320,7 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
         name: formData.applicant_name,
       }));
 
-      const response = await applicationAPI.create({ ...formData, capToken } as { applicant_name: string; project_code: string; number_type: string; capToken: string });
+      const response = await applicationAPI.create({ ...formData, capToken } as any);
       const fullNumber = (response as { data: { full_number: string } }).data?.full_number || '申请成功';
       setResult(fullNumber);
 
@@ -263,11 +332,12 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
       // 启动倒计时
       startCooldown();
 
-      // 清空表单和验证token
+      // 清空表单和验证token (保留姓名和类别)
       setFormData(prev => ({
         ...prev,
         project_code: '',
-        number_type: '',
+        keyword: '',
+        secondary_serial: '',
       }));
       setCapToken(null);
       setCaptchaKey(prev => prev + 1); // 强制重置验证码组件
@@ -363,125 +433,293 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
             />
           </div>
 
-          <div className="space-y-2 p-4 bg-gradient-to-r from-purple-50/50 to-pink-50/50 rounded-lg border border-purple-200/50">
-            <div className="flex justify-between items-center">
-              <label className="text-sm font-semibold leading-none flex items-center gap-2">
-                <span className="text-lg">📁</span>
-                <span>项目代号</span>
-                <span className="text-destructive">*</span>
-              </label>
-              {(featureToggles.allow_request_project || isAdmin) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-auto px-3 py-1 text-xs border-purple-300 hover:bg-purple-100 hover:border-purple-400 transition-all"
-                  onClick={() => setShowProjectRequest(!showProjectRequest)}
-                >
-                  {showProjectRequest ? '✕ 取消' : '+ 申请新项目'}
-                </Button>
-              )}
-            </div>
-            {showProjectRequest ? (
-              <div className="space-y-3 p-4 bg-gradient-to-r from-orange-50 to-amber-50 border-2 border-orange-300 rounded-md shadow-inner">
-                <Input
-                  placeholder="项目代号 *"
-                  value={newProject.project_code}
-                  onChange={(e) => setNewProject(prev => ({ ...prev, project_code: e.target.value }))}
-                  className="border-2 focus:border-orange-400"
-                />
-                <Input
-                  placeholder="项目名称 (可选)"
-                  value={newProject.project_name}
-                  onChange={(e) => setNewProject(prev => ({ ...prev, project_name: e.target.value }))}
-                  className="border-2 focus:border-orange-400"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 border-0 shadow-md"
-                  loading={requestLoading}
-                  onClick={() => handleProjectRequest()}
-                >
-                  提交申请
-                </Button>
-              </div>
-            ) : (
-              <FilterableProjectSelector
-                projects={projects}
-                value={formData.project_code}
-                onChange={(code) => setFormData(prev => ({ ...prev, project_code: code }))}
-                placeholder="请选择项目"
-              />
-            )}
+          <div className="space-y-2 p-4 bg-gradient-to-r from-cyan-50/50 to-blue-50/50 rounded-lg border border-cyan-200/50">
+            <label className="text-sm font-semibold leading-none flex items-center gap-2">
+              <span className="text-lg">📁</span>
+              <span>分类 (Category)</span>
+              <span className="text-destructive">*</span>
+            </label>
+            <Select
+              value={formData.category}
+              onValueChange={(value) => setFormData(prev => ({ ...prev, category: value, tech_class: '', dev_phase: '', subsystem: '' }))}
+            >
+              <SelectTrigger className="border-2 focus:border-cyan-400 transition-all bg-white">
+                <SelectValue placeholder="请选择分类" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DMR">DMR (Device Master Record)</SelectItem>
+                <SelectItem value="DHF">DHF (Design History File)</SelectItem>
+                <SelectItem value="CTD">CTD (Common Technical Document)</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
-          <div className="space-y-2 p-4 bg-gradient-to-r from-green-50/50 to-teal-50/50 rounded-lg border border-green-200/50">
-            <div className="flex justify-between items-center">
-              <label className="text-sm font-semibold leading-none flex items-center gap-2">
-                <span className="text-lg">🏷️</span>
-                <span>编号类型</span>
-                <span className="text-destructive">*</span>
-              </label>
-              {(featureToggles.allow_request_number_type || isAdmin) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-auto px-3 py-1 text-xs border-green-300 hover:bg-green-100 hover:border-green-400 transition-all"
-                  onClick={() => setShowNumberTypeRequest(!showNumberTypeRequest)}
+          {/* DMR Specific Fields */}
+          {formData.category === 'DMR' && (
+            <>
+              <div className="space-y-2 p-4 bg-gradient-to-r from-purple-50/50 to-pink-50/50 rounded-lg border border-purple-200/50">
+                <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                  <span className="text-lg">🏷️</span>
+                  <span>技术类别 (Tech Class)</span>
+                  <span className="text-destructive">*</span>
+                </label>
+                <Select
+                  value={formData.tech_class}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, tech_class: value }))}
                 >
-                  {showNumberTypeRequest ? '✕ 取消' : '+ 申请新类型'}
-                </Button>
-              )}
-            </div>
-            {showNumberTypeRequest ? (
-              <div className="space-y-3 p-4 bg-gradient-to-r from-orange-50 to-amber-50 border-2 border-orange-300 rounded-md shadow-inner">
-                <Input
-                  placeholder="类型代码 *"
-                  value={newNumberType.type_code}
-                  onChange={(e) => setNewNumberType(prev => ({ ...prev, type_code: e.target.value }))}
-                  className="border-2 focus:border-orange-400"
-                />
-                <Input
-                  placeholder="类型名称 (可选)"
-                  value={newNumberType.type_name}
-                  onChange={(e) => setNewNumberType(prev => ({ ...prev, type_name: e.target.value }))}
-                  className="border-2 focus:border-orange-400"
-                />
-                <Input
-                  placeholder="描述 (可选)"
-                  value={newNumberType.description}
-                  onChange={(e) => setNewNumberType(prev => ({ ...prev, description: e.target.value }))}
-                  className="border-2 focus:border-orange-400"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 border-0 shadow-md"
-                  loading={requestLoading}
-                  onClick={() => handleNumberTypeRequest()}
-                >
-                  提交申请
-                </Button>
+                  <SelectTrigger className="border-2 focus:border-purple-400 transition-all bg-white">
+                    <SelectValue placeholder="请选择技术类别" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {techClasses.filter(tc => tc.category === 'DMR' || tc.category === 'ALL').map(tc => (
+                      <SelectItem key={tc.id} value={tc.code}>
+                        {tc.code} - {tc.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            ) : (
-              <Select
-                value={formData.number_type}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, number_type: value }))}
-              >
-                <SelectTrigger className="border-2 focus:border-green-400 transition-all">
-                  <SelectValue placeholder="请选择编号类型" />
-                </SelectTrigger>
-                <SelectContent>
-                  {numberTypes.map(nt => (
-                    <SelectItem key={nt.id} value={nt.type_code}>
-                      {nt.type_code} - {nt.type_name} {nt.status === 'pending' ? '(待审核)' : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+
+              <div className="space-y-2 p-4 bg-gradient-to-r from-orange-50/50 to-amber-50/50 rounded-lg border border-orange-200/50">
+                <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                  <span className="text-lg">🔑</span>
+                  <span>关键字 (Keyword)</span>
+                  <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  value={formData.keyword}
+                  onChange={(e) => setFormData(prev => ({ ...prev, keyword: e.target.value }))}
+                  placeholder="请输入关键字 (如: ASM, DWG)"
+                  className="border-2 focus:border-orange-400 bg-white"
+                />
+              </div>
+
+              <div className="space-y-2 p-4 bg-gradient-to-r from-indigo-50/50 to-blue-50/50 rounded-lg border border-indigo-200/50">
+                <div className="flex justify-between items-center">
+                  <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                    <span className="text-lg">🏗️</span>
+                    <span>项目代号 (Project)</span>
+                    <span className="text-destructive">*</span>
+                  </label>
+                  {(featureToggles.allow_request_project || isAdmin) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto px-3 py-1 text-xs border-indigo-300 hover:bg-indigo-100 hover:border-indigo-400 transition-all"
+                      onClick={() => setShowProjectRequest(!showProjectRequest)}
+                    >
+                      {showProjectRequest ? '✕ 取消' : '+ 申请新项目'}
+                    </Button>
+                  )}
+                </div>
+                {showProjectRequest ? (
+                  <div className="space-y-3 p-4 bg-gradient-to-r from-orange-50 to-amber-50 border-2 border-orange-300 rounded-md shadow-inner">
+                    <Input
+                      placeholder="项目代号 *"
+                      value={newProject.project_code}
+                      onChange={(e) => setNewProject(prev => ({ ...prev, project_code: e.target.value }))}
+                      className="border-2 focus:border-orange-400"
+                    />
+                    <Input
+                      placeholder="项目名称 (可选)"
+                      value={newProject.project_name}
+                      onChange={(e) => setNewProject(prev => ({ ...prev, project_name: e.target.value }))}
+                      className="border-2 focus:border-orange-400"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 border-0 shadow-md"
+                      loading={requestLoading}
+                      onClick={() => handleProjectRequest()}
+                    >
+                      提交申请
+                    </Button>
+                  </div>
+                ) : (
+                  <FilterableProjectSelector
+                    projects={projects}
+                    value={formData.project_code}
+                    onChange={(code) => setFormData(prev => ({ ...prev, project_code: code }))}
+                    placeholder="请选择项目"
+                  />
+                )}
+              </div>
+            </>
+          )}
+
+          {/* DHF Specific Fields */}
+          {formData.category === 'DHF' && (
+            <>
+              <div className="space-y-2 p-4 bg-gradient-to-r from-indigo-50/50 to-blue-50/50 rounded-lg border border-indigo-200/50">
+                <div className="flex justify-between items-center">
+                  <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                    <span className="text-lg">🏗️</span>
+                    <span>项目代号 (Project)</span>
+                    <span className="text-destructive">*</span>
+                  </label>
+                  {(featureToggles.allow_request_project || isAdmin) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto px-3 py-1 text-xs border-indigo-300 hover:bg-indigo-100 hover:border-indigo-400 transition-all"
+                      onClick={() => setShowProjectRequest(!showProjectRequest)}
+                    >
+                      {showProjectRequest ? '✕ 取消' : '+ 申请新项目'}
+                    </Button>
+                  )}
+                </div>
+                {showProjectRequest ? (
+                  <div className="space-y-3 p-4 bg-gradient-to-r from-orange-50 to-amber-50 border-2 border-orange-300 rounded-md shadow-inner">
+                    <Input
+                      placeholder="项目代号 *"
+                      value={newProject.project_code}
+                      onChange={(e) => setNewProject(prev => ({ ...prev, project_code: e.target.value }))}
+                      className="border-2 focus:border-orange-400"
+                    />
+                    <Input
+                      placeholder="项目名称 (可选)"
+                      value={newProject.project_name}
+                      onChange={(e) => setNewProject(prev => ({ ...prev, project_name: e.target.value }))}
+                      className="border-2 focus:border-orange-400"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 border-0 shadow-md"
+                      loading={requestLoading}
+                      onClick={() => handleProjectRequest()}
+                    >
+                      提交申请
+                    </Button>
+                  </div>
+                ) : (
+                  <FilterableProjectSelector
+                    projects={projects}
+                    value={formData.project_code}
+                    onChange={(code) => setFormData(prev => ({ ...prev, project_code: code }))}
+                    placeholder="请选择项目"
+                  />
+                )}
+              </div>
+
+              <div className="space-y-2 p-4 bg-gradient-to-r from-emerald-50/50 to-teal-50/50 rounded-lg border border-emerald-200/50">
+                <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                  <span className="text-lg">📅</span>
+                  <span>开发阶段 (Phase)</span>
+                  <span className="text-destructive">*</span>
+                </label>
+                <Select
+                  value={formData.dev_phase}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, dev_phase: value }))}
+                >
+                  <SelectTrigger className="border-2 focus:border-emerald-400 transition-all bg-white">
+                    <SelectValue placeholder="请选择开发阶段" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DEV_PHASES.map(phase => (
+                      <SelectItem key={phase} value={phase}>{phase}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2 p-4 bg-gradient-to-r from-teal-50/50 to-cyan-50/50 rounded-lg border border-teal-200/50">
+                <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                  <span className="text-lg">⚙️</span>
+                  <span>子系统 (Subsystem)</span>
+                  <span className="text-destructive">*</span>
+                </label>
+                <Select
+                  value={formData.subsystem}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, subsystem: value }))}
+                >
+                  <SelectTrigger className="border-2 focus:border-teal-400 transition-all bg-white">
+                    <SelectValue placeholder="请选择子系统" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {subsystems.map(sub => (
+                      <SelectItem key={sub.id} value={sub.code}>
+                        {sub.code} {sub.description ? `- ${sub.description}` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          )}
+
+          {/* CTD Specific Fields */}
+          {formData.category === 'CTD' && (
+            <>
+              <div className="space-y-2 p-4 bg-gradient-to-r from-purple-50/50 to-pink-50/50 rounded-lg border border-purple-200/50">
+                <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                  <span className="text-lg">🏷️</span>
+                  <span>技术类别 (Tech Class)</span>
+                  <span className="text-destructive">*</span>
+                </label>
+                <Select
+                  value={formData.tech_class}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, tech_class: value }))}
+                >
+                  <SelectTrigger className="border-2 focus:border-purple-400 transition-all bg-white">
+                    <SelectValue placeholder="请选择技术类别" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {techClasses.filter(tc => tc.category === 'CTD' || tc.category === 'ALL').map(tc => (
+                      <SelectItem key={tc.id} value={tc.code}>
+                        {tc.code} - {tc.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2 p-4 bg-gradient-to-r from-orange-50/50 to-amber-50/50 rounded-lg border border-orange-200/50">
+                <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                  <span className="text-lg">🔑</span>
+                  <span>关键字 (Keyword)</span>
+                  <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  value={formData.keyword}
+                  onChange={(e) => setFormData(prev => ({ ...prev, keyword: e.target.value }))}
+                  placeholder="请输入关键字"
+                  className="border-2 focus:border-orange-400 bg-white"
+                />
+              </div>
+            </>
+          )}
+
+          {/* Optional Secondary Serial */}
+          <div className="space-y-2 p-4 bg-gradient-to-r from-gray-50/50 to-slate-50/50 rounded-lg border border-gray-200/50">
+            <label className="text-sm font-semibold leading-none flex items-center gap-2">
+              <span className="text-lg">🔢</span>
+              <span>次级流水号 (Secondary Serial)</span>
+              <span className="text-muted-foreground font-normal ml-1">(可选)</span>
+            </label>
+            <Input
+              type="number"
+              value={formData.secondary_serial}
+              onChange={(e) => setFormData(prev => ({ ...prev, secondary_serial: e.target.value }))}
+              placeholder="请输入次级流水号"
+              className="border-2 focus:border-gray-400 bg-white"
+            />
+          </div>
+
+          {/* Real-time Preview */}
+          <div className="p-4 bg-primary/5 rounded-lg border-2 border-dashed border-primary/30">
+            <div className="text-sm font-semibold text-primary mb-2 flex items-center gap-2">
+              <span>✨</span> 实时预览 (Live Preview)
+            </div>
+            <div className="font-mono text-lg font-bold text-center py-2 bg-white rounded border border-primary/20 shadow-inner">
+              {getPreviewNumber()}
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2 text-center">
+              * 最后的 {formData.category === 'DHF' ? 'XXXX' : 'XX'} 代表系统自动生成的流水号
+            </p>
           </div>
 
           {/* 人机验证 */}
