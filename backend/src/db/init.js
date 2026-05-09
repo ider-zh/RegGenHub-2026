@@ -43,6 +43,25 @@ db.exec(`
   );
 `);
 
+// 创建子系统表
+db.exec(`
+  CREATE TABLE IF NOT EXISTS subsystems (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE NOT NULL,
+    description TEXT
+  );
+`);
+
+// 创建技术类别表
+db.exec(`
+  CREATE TABLE IF NOT EXISTS tech_classes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT,
+    category TEXT CHECK(category IN ('DMR', 'CTD', 'ALL'))
+  );
+`);
+
 // 迁移: 移除 number_types.type_name 的 NOT NULL 约束
 // SQLite 不支持直接 DROP CONSTRAINT, 需要重建表
 function migrateNumberTypes() {
@@ -103,6 +122,30 @@ function migrateNumberTypes() {
 
 migrateNumberTypes();
 
+// 迁移: 为 applications 表添加元数据列
+function migrateApplications() {
+  const columns = db.prepare("PRAGMA table_info(applications)").all();
+  const columnNames = columns.map(c => c.name);
+
+  const newColumns = [
+    { name: 'category', type: 'TEXT' },
+    { name: 'tech_class', type: 'TEXT' },
+    { name: 'keyword', type: 'TEXT' },
+    { name: 'dev_phase', type: 'TEXT' },
+    { name: 'subsystem', type: 'TEXT' },
+    { name: 'secondary_serial', type: 'INTEGER' }
+  ];
+
+  for (const col of newColumns) {
+    if (!columnNames.includes(col.name)) {
+      console.log(`Adding column ${col.name} to applications table...`);
+      db.exec(`ALTER TABLE applications ADD COLUMN ${col.name} ${col.type}`);
+    }
+  }
+}
+
+migrateApplications();
+
 // 创建申请记录表
 db.exec(`
   CREATE TABLE IF NOT EXISTS applications (
@@ -111,7 +154,13 @@ db.exec(`
     applicant_type TEXT,
     project_code TEXT NOT NULL,
     number_type TEXT NOT NULL,
+    category TEXT,
+    tech_class TEXT,
+    keyword TEXT,
+    dev_phase TEXT,
+    subsystem TEXT,
     serial_number INTEGER NOT NULL,
+    secondary_serial INTEGER,
     full_number TEXT NOT NULL,
     ip_address TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -196,6 +245,16 @@ const insertNumberType = db.prepare(`
   VALUES (?, ?, '', 'approved', CURRENT_TIMESTAMP)
 `);
 
+const insertSubsystem = db.prepare(`
+  INSERT OR IGNORE INTO subsystems (code, description)
+  VALUES (?, ?)
+`);
+
+const insertTechClass = db.prepare(`
+  INSERT OR IGNORE INTO tech_classes (code, name, category)
+  VALUES (?, ?, ?)
+`);
+
 // 事务插入预设数据
 const insertPresets = db.transaction(() => {
   insertProject.run('ALPHA01', 'Alpha Project 01');
@@ -206,6 +265,19 @@ const insertPresets = db.transaction(() => {
   insertNumberType.run('DCP', 'Design Change Proposal');
   insertNumberType.run('CN', 'Change Notice');
   insertNumberType.run('TD', 'Technical Document');
+
+  // 插入子系统
+  insertSubsystem.run('STRU', 'Structural');
+  insertSubsystem.run('ELEC', 'Electrical');
+  insertSubsystem.run('SOFT', 'Software');
+  insertSubsystem.run('MECH', 'Mechanical');
+
+  // 插入技术类别
+  insertTechClass.run('File', '随机文件', 'DMR');
+  insertTechClass.run('BOM', '清单类', 'DMR');
+  insertTechClass.run('DRW', '图纸类', 'DMR');
+  insertTechClass.run('Tech', '生产规程类', 'DMR');
+  insertTechClass.run('CTD', 'CTD文件', 'CTD');
 
   // 插入默认功能开关（默认关闭）
   const insertSetting = db.prepare(`
@@ -219,7 +291,7 @@ const insertPresets = db.transaction(() => {
 insertPresets();
 
 console.log('Database initialized successfully with WAL mode');
-console.log('Tables created: projects, number_types, applications, project_requests, number_type_requests, admins, cap_challenges, cap_tokens, system_settings');
-console.log('Preset data inserted: 3 projects, 3 number types, 2 feature toggles');
+console.log('Tables created: projects, number_types, subsystems, tech_classes, applications, project_requests, number_type_requests, admins, cap_challenges, cap_tokens, system_settings');
+console.log('Preset data inserted: 3 projects, 3 number types, 4 subsystems, 5 tech classes, 2 feature toggles');
 
 module.exports = db;
