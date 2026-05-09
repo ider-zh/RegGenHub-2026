@@ -10,12 +10,14 @@ const getFeatureToggles = (req, res) => {
     const db = getDatabase();
     const settings = db.prepare(`
       SELECT setting_key, setting_value FROM system_settings
-      WHERE setting_key IN ('allow_request_project', 'allow_request_number_type')
+      WHERE setting_key IN ('allow_request_project', 'allow_request_number_type', 'allow_request_subsystem', 'allow_request_tech_class')
     `).all();
 
     const toggles = {
       allow_request_project: false,
-      allow_request_number_type: false
+      allow_request_number_type: false,
+      allow_request_subsystem: false,
+      allow_request_tech_class: false
     };
 
     settings.forEach(setting => {
@@ -42,7 +44,7 @@ const getFeatureToggles = (req, res) => {
 const updateFeatureToggles = (req, res) => {
   try {
     const db = getDatabase();
-    const { allow_request_project, allow_request_number_type } = req.body;
+    const { allow_request_project, allow_request_number_type, allow_request_subsystem, allow_request_tech_class } = req.body;
 
     // 验证输入
     if (allow_request_project !== undefined && typeof allow_request_project !== 'boolean') {
@@ -59,6 +61,20 @@ const updateFeatureToggles = (req, res) => {
       });
     }
 
+    if (allow_request_subsystem !== undefined && typeof allow_request_subsystem !== 'boolean') {
+      return res.status(400).json({
+        success: false,
+        message: 'allow_request_subsystem must be a boolean'
+      });
+    }
+
+    if (allow_request_tech_class !== undefined && typeof allow_request_tech_class !== 'boolean') {
+      return res.status(400).json({
+        success: false,
+        message: 'allow_request_tech_class must be a boolean'
+      });
+    }
+
     const updateSetting = db.prepare(`
       UPDATE system_settings
       SET setting_value = ?, updated_at = CURRENT_TIMESTAMP
@@ -71,16 +87,24 @@ const updateFeatureToggles = (req, res) => {
     if (allow_request_number_type !== undefined) {
       updateSetting.run(allow_request_number_type ? 'true' : 'false', 'allow_request_number_type');
     }
+    if (allow_request_subsystem !== undefined) {
+      updateSetting.run(allow_request_subsystem ? 'true' : 'false', 'allow_request_subsystem');
+    }
+    if (allow_request_tech_class !== undefined) {
+      updateSetting.run(allow_request_tech_class ? 'true' : 'false', 'allow_request_tech_class');
+    }
 
     // 返回更新后的状态
     const settings = db.prepare(`
       SELECT setting_key, setting_value FROM system_settings
-      WHERE setting_key IN ('allow_request_project', 'allow_request_number_type')
+      WHERE setting_key IN ('allow_request_project', 'allow_request_number_type', 'allow_request_subsystem', 'allow_request_tech_class')
     `).all();
 
     const toggles = {
       allow_request_project: false,
-      allow_request_number_type: false
+      allow_request_number_type: false,
+      allow_request_subsystem: false,
+      allow_request_tech_class: false
     };
 
     settings.forEach(setting => {

@@ -32,6 +32,8 @@ interface TechClassItem {
 interface FeatureToggles {
   allow_request_project: boolean;
   allow_request_number_type: boolean;
+  allow_request_subsystem: boolean;
+  allow_request_tech_class: boolean;
 }
 
 interface ApplicationFormProps {
@@ -59,14 +61,24 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  
   const [showProjectRequest, setShowProjectRequest] = useState(false);
   const [newProject, setNewProject] = useState({ project_code: '', project_name: '' });
+  
+  const [showSubsystemRequest, setShowSubsystemRequest] = useState(false);
+  const [newSubsystem, setNewSubsystem] = useState({ code: '', description: '' });
+  
+  const [showTechClassRequest, setShowTechClassRequest] = useState(false);
+  const [newTechClass, setNewTechClass] = useState({ code: '', name: '' });
+  
   const [requestLoading, setRequestLoading] = useState(false);
 
   // 功能开关状态
   const [featureToggles, setFeatureToggles] = useState<FeatureToggles>({
     allow_request_project: false,
-    allow_request_number_type: false
+    allow_request_number_type: false,
+    allow_request_subsystem: false,
+    allow_request_tech_class: false
   });
   
   // 检查是否是管理员
@@ -189,6 +201,57 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
       // 刷新项目列表（包括 pending）
       const res = await projectAPI.getAll('approved,pending');
       setProjects((res as { data: ProjectItem[] }).data || []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : '申请失败');
+    } finally {
+      setRequestLoading(false);
+    }
+  };
+
+  const handleSubsystemRequest = async () => {
+    if (!newSubsystem.code.trim()) {
+      setError('请填写子系统代号');
+      return;
+    }
+    setRequestLoading(true);
+    try {
+      await metadataAPI.requestSubsystem({
+        code: newSubsystem.code,
+        description: newSubsystem.description,
+        user_id: formData.applicant_name || '匿名用户',
+      });
+      setNewSubsystem({ code: '', description: '' });
+      setShowSubsystemRequest(false);
+      setError(null);
+      // 刷新子系统列表
+      const res = await metadataAPI.getSubsystems();
+      setSubsystems((res as { data: SubsystemItem[] }).data || []);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : '申请失败');
+    } finally {
+      setRequestLoading(false);
+    }
+  };
+
+  const handleTechClassRequest = async () => {
+    if (!newTechClass.code.trim()) {
+      setError('请填写技术类别代号');
+      return;
+    }
+    setRequestLoading(true);
+    try {
+      await metadataAPI.requestTechClass({
+        category: formData.category,
+        code: newTechClass.code,
+        name: newTechClass.name,
+        user_id: formData.applicant_name || '匿名用户',
+      });
+      setNewTechClass({ code: '', name: '' });
+      setShowTechClassRequest(false);
+      setError(null);
+      // 刷新技术类别列表
+      const res = await metadataAPI.getTechClasses(formData.category);
+      setTechClasses((res as { data: TechClassItem[] }).data || []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : '申请失败');
     } finally {
@@ -418,26 +481,65 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
           {formData.category === 'DMR' && (
             <>
               <div className="space-y-2 p-4 bg-gradient-to-r from-purple-50/50 to-pink-50/50 rounded-lg border border-purple-200/50">
-                <label className="text-sm font-semibold leading-none flex items-center gap-2">
-                  <span className="text-lg">🏷️</span>
-                  <span>技术类别 (Tech Class)</span>
-                  <span className="text-destructive">*</span>
-                </label>
-                <Select
-                  value={formData.tech_class}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, tech_class: value }))}
-                >
-                  <SelectTrigger className="border-2 focus:border-purple-400 transition-all bg-white">
-                    <SelectValue placeholder="请选择技术类别" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {techClasses.filter(tc => tc.category === 'DMR' || tc.category === 'ALL').map(tc => (
-                      <SelectItem key={tc.id} value={tc.code}>
-                        {tc.code} - {tc.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex justify-between items-center">
+                  <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                    <span className="text-lg">🏷️</span>
+                    <span>技术类别 (Tech Class)</span>
+                    <span className="text-destructive">*</span>
+                  </label>
+                  {(featureToggles.allow_request_tech_class || isAdmin) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto px-3 py-1 text-xs border-purple-300 hover:bg-purple-100 hover:border-purple-400 transition-all"
+                      onClick={() => setShowTechClassRequest(!showTechClassRequest)}
+                    >
+                      {showTechClassRequest ? '✕ 取消' : '+ 申请新类别'}
+                    </Button>
+                  )}
+                </div>
+                {showTechClassRequest ? (
+                  <div className="space-y-3 p-4 bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-purple-300 rounded-md shadow-inner">
+                    <Input
+                      placeholder="类别代号 (如: MEC, ELE) *"
+                      value={newTechClass.code}
+                      onChange={(e) => setNewTechClass(prev => ({ ...prev, code: e.target.value }))}
+                      className="border-2 focus:border-purple-400"
+                    />
+                    <Input
+                      placeholder="类别名称 (如: Mechanical, Electrical)"
+                      value={newTechClass.name}
+                      onChange={(e) => setNewTechClass(prev => ({ ...prev, name: e.target.value }))}
+                      className="border-2 focus:border-purple-400"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 border-0 shadow-md"
+                      loading={requestLoading}
+                      onClick={() => handleTechClassRequest()}
+                    >
+                      提交申请
+                    </Button>
+                  </div>
+                ) : (
+                  <Select
+                    value={formData.tech_class}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, tech_class: value }))}
+                  >
+                    <SelectTrigger className="border-2 focus:border-purple-400 transition-all bg-white">
+                      <SelectValue placeholder="请选择技术类别" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {techClasses.filter(tc => tc.category === formData.category || tc.category === 'ALL').map(tc => (
+                        <SelectItem key={tc.id} value={tc.code}>
+                          {tc.code} - {tc.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
 
               <div className="space-y-2 p-4 bg-gradient-to-r from-orange-50/50 to-amber-50/50 rounded-lg border border-orange-200/50">
@@ -587,26 +689,65 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
               </div>
 
               <div className="space-y-2 p-4 bg-gradient-to-r from-teal-50/50 to-cyan-50/50 rounded-lg border border-teal-200/50">
-                <label className="text-sm font-semibold leading-none flex items-center gap-2">
-                  <span className="text-lg">⚙️</span>
-                  <span>子系统 (Subsystem)</span>
-                  <span className="text-destructive">*</span>
-                </label>
-                <Select
-                  value={formData.subsystem}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, subsystem: value }))}
-                >
-                  <SelectTrigger className="border-2 focus:border-teal-400 transition-all bg-white">
-                    <SelectValue placeholder="请选择子系统" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {subsystems.map(sub => (
-                      <SelectItem key={sub.id} value={sub.code}>
-                        {sub.code} {sub.description ? `- ${sub.description}` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex justify-between items-center">
+                  <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                    <span className="text-lg">⚙️</span>
+                    <span>子系统 (Subsystem)</span>
+                    <span className="text-destructive">*</span>
+                  </label>
+                  {(featureToggles.allow_request_subsystem || isAdmin) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto px-3 py-1 text-xs border-teal-300 hover:bg-teal-100 hover:border-teal-400 transition-all"
+                      onClick={() => setShowSubsystemRequest(!showSubsystemRequest)}
+                    >
+                      {showSubsystemRequest ? '✕ 取消' : '+ 申请新子系统'}
+                    </Button>
+                  )}
+                </div>
+                {showSubsystemRequest ? (
+                  <div className="space-y-3 p-4 bg-gradient-to-r from-teal-50 to-cyan-50 border-2 border-teal-300 rounded-md shadow-inner">
+                    <Input
+                      placeholder="子系统代号 (如: SYS, POW) *"
+                      value={newSubsystem.code}
+                      onChange={(e) => setNewSubsystem(prev => ({ ...prev, code: e.target.value }))}
+                      className="border-2 focus:border-teal-400"
+                    />
+                    <Input
+                      placeholder="子系统说明 (如: System, Power Unit)"
+                      value={newSubsystem.description}
+                      onChange={(e) => setNewSubsystem(prev => ({ ...prev, description: e.target.value }))}
+                      className="border-2 focus:border-teal-400"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 border-0 shadow-md"
+                      loading={requestLoading}
+                      onClick={() => handleSubsystemRequest()}
+                    >
+                      提交申请
+                    </Button>
+                  </div>
+                ) : (
+                  <Select
+                    value={formData.subsystem}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, subsystem: value }))}
+                  >
+                    <SelectTrigger className="border-2 focus:border-teal-400 transition-all bg-white">
+                      <SelectValue placeholder="请选择子系统" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {subsystems.map(sub => (
+                        <SelectItem key={sub.id} value={sub.code}>
+                          {sub.code} {sub.description ? `- ${sub.description}` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
             </>
           )}
@@ -615,26 +756,65 @@ export function ApplicationForm({ onApplicationSubmitted }: ApplicationFormProps
           {formData.category === 'CTD' && (
             <>
               <div className="space-y-2 p-4 bg-gradient-to-r from-purple-50/50 to-pink-50/50 rounded-lg border border-purple-200/50">
-                <label className="text-sm font-semibold leading-none flex items-center gap-2">
-                  <span className="text-lg">🏷️</span>
-                  <span>技术类别 (Tech Class)</span>
-                  <span className="text-destructive">*</span>
-                </label>
-                <Select
-                  value={formData.tech_class}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, tech_class: value }))}
-                >
-                  <SelectTrigger className="border-2 focus:border-purple-400 transition-all bg-white">
-                    <SelectValue placeholder="请选择技术类别" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {techClasses.filter(tc => tc.category === 'CTD' || tc.category === 'ALL').map(tc => (
-                      <SelectItem key={tc.id} value={tc.code}>
-                        {tc.code} - {tc.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex justify-between items-center">
+                  <label className="text-sm font-semibold leading-none flex items-center gap-2">
+                    <span className="text-lg">🏷️</span>
+                    <span>技术类别 (Tech Class)</span>
+                    <span className="text-destructive">*</span>
+                  </label>
+                  {(featureToggles.allow_request_tech_class || isAdmin) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto px-3 py-1 text-xs border-purple-300 hover:bg-purple-100 hover:border-purple-400 transition-all"
+                      onClick={() => setShowTechClassRequest(!showTechClassRequest)}
+                    >
+                      {showTechClassRequest ? '✕ 取消' : '+ 申请新类别'}
+                    </Button>
+                  )}
+                </div>
+                {showTechClassRequest ? (
+                  <div className="space-y-3 p-4 bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-purple-300 rounded-md shadow-inner">
+                    <Input
+                      placeholder="类别代号 (如: MEC, ELE) *"
+                      value={newTechClass.code}
+                      onChange={(e) => setNewTechClass(prev => ({ ...prev, code: e.target.value }))}
+                      className="border-2 focus:border-purple-400"
+                    />
+                    <Input
+                      placeholder="类别名称 (如: Mechanical, Electrical)"
+                      value={newTechClass.name}
+                      onChange={(e) => setNewTechClass(prev => ({ ...prev, name: e.target.value }))}
+                      className="border-2 focus:border-purple-400"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 border-0 shadow-md"
+                      loading={requestLoading}
+                      onClick={() => handleTechClassRequest()}
+                    >
+                      提交申请
+                    </Button>
+                  </div>
+                ) : (
+                  <Select
+                    value={formData.tech_class}
+                    onValueChange={(value) => setFormData(prev => ({ ...prev, tech_class: value }))}
+                  >
+                    <SelectTrigger className="border-2 focus:border-purple-400 transition-all bg-white">
+                      <SelectValue placeholder="请选择技术类别" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {techClasses.filter(tc => tc.category === formData.category || tc.category === 'ALL').map(tc => (
+                        <SelectItem key={tc.id} value={tc.code}>
+                          {tc.code} - {tc.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
 
               <div className="space-y-2 p-4 bg-gradient-to-r from-orange-50/50 to-amber-50/50 rounded-lg border border-orange-200/50">
