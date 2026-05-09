@@ -22,6 +22,8 @@ export function Layout({ children }: LayoutProps) {
     { label: '申请管理', path: '/admin/applications', icon: FileText },
     { label: '项目管理', path: '/admin/projects', icon: Database },
     { label: '编号类型', path: '/admin/number-types', icon: Settings },
+    { label: '子系统', path: '/admin/subsystems', icon: Settings },
+    { label: '技术类别', path: '/admin/tech-classes', icon: Settings },
     { label: '人工审核', path: '/admin/review', icon: ShieldCheck },
   ] : [];
 
