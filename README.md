@@ -1,6 +1,6 @@
-# 自动取号系统 (Change Number System)
+# RegGenHub-2026 (Regulatory Generation Hub)
 
-一个基于 React + TypeScript + Express + SQLite 的自动取号管理系统。
+一个基于 React + TypeScript + Express + SQLite 的自动取号管理系统，专为 DHF/DMR 医疗器械文档编号管理设计。
 
 ## 技术栈
 
