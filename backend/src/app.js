@@ -13,6 +13,7 @@ require('./db/init');
 // 导入路由
 const projectsRouter = require('./routes/projects');
 const numberTypesRouter = require('./routes/number-types');
+const metadataRouter = require('./routes/metadata');
 const applicationsRouter = require('./routes/applications');
 const adminRouter = require('./routes/admin');
 const capRouter = require('./routes/cap');
@@ -52,6 +53,7 @@ app.get('/api/health', (req, res) => {
 // 路由
 app.use('/api/projects', projectsRouter);
 app.use('/api/number-types', numberTypesRouter);
+app.use('/api/metadata', metadataRouter);
 app.use('/api/applications', applicationsRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/settings', settingsRouter);
