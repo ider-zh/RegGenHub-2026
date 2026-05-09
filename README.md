@@ -163,14 +163,14 @@ docker run -d \
   -p 3000:3001 \
   --env-file .env \
   -v sqlite-data:/app/data \
-  --name change-number-system \
-  change-number-system:latest
+  --name reggenhub-2026 \
+  reggenhub-2026:latest
 
 # 查看容器状态
 docker ps
 
 # 查看日志
-docker logs -f change-number-system
+docker logs -f reggenhub-2026
 ```
 
 #### 构建和推送到阿里云镜像仓库

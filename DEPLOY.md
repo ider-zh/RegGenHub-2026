@@ -21,7 +21,7 @@ docker compose -f docker-compose.prod.yml up -d
 docker compose -f docker-compose.prod.yml logs -f
 
 # 查看单个服务日志
-docker logs -f change-number-system
+docker logs -f reggenhub-2026
 docker logs -f watchtower
 ```
 
@@ -69,13 +69,13 @@ docker compose -f docker-compose.prod.yml up -d
 
 ```bash
 # 查看备份
-docker exec change-number-system ls -la /app/data/backups/
+docker exec reggenhub-2026 ls -la /app/data/backups/
 
 # 备份到宿主机
-docker cp change-number-system:/app/data/backups/ ./backups/
+docker cp reggenhub-2026:/app/data/backups/ ./backups/
 
 # 手动备份数据库
-docker exec change-number-system cp /app/data/app.db /app/data/backups/app-manual-$(date +%Y%m%d-%H%M%S).db
+docker exec reggenhub-2026 cp /app/data/app.db /app/data/backups/app-manual-$(date +%Y%m%d-%H%M%S).db
 ```
 
 ## 监控和维护
@@ -84,20 +84,20 @@ docker exec change-number-system cp /app/data/app.db /app/data/backups/app-manua
 
 ```bash
 docker ps
-docker stats change-number-system
+docker stats reggenhub-2026
 ```
 
 ### 查看日志
 
 ```bash
 # 应用日志
-docker logs -f change-number-system
+docker logs -f reggenhub-2026
 
 # Watchtower 日志
 docker logs -f watchtower
 
 # 最近 100 行日志
-docker logs --tail 100 change-number-system
+docker logs --tail 100 reggenhub-2026
 ```
 
 ### 资源限制
@@ -133,7 +133,7 @@ docker compose -f docker-compose.prod.yml down -v
 docker compose -f docker-compose.prod.yml logs app
 
 # 检查健康状态
-docker inspect change-number-system | grep -A 10 Health
+docker inspect reggenhub-2026 | grep -A 10 Health
 ```
 
 ### 更新失败
@@ -150,6 +150,6 @@ docker pull crpi-yl4pb9sg5y2myg6f.cn-hangzhou.personal.cr.aliyuncs.com/9992099/c
 
 ```bash
 # 从备份恢复
-docker exec change-number-system cp /app/data/backups/app-YYYYMMDD-HHMMSS.db /app/data/app.db
-docker restart change-number-system
+docker exec reggenhub-2026 cp /app/data/backups/app-YYYYMMDD-HHMMSS.db /app/data/app.db
+docker restart reggenhub-2026
 ```

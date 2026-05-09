@@ -18,13 +18,13 @@
 - Modify: `backend/package.json`
 
 - [ ] **Step 1: Modify root `package.json`**
-Replace `"name": "change-number-system"` with `"name": "reggenhub-2026"`
+Replace `"name": "reggenhub-2026"` with `"name": "reggenhub-2026"`
 
 - [ ] **Step 2: Modify frontend `package.json`**
-Replace `"name": "change-number-system-frontend"` (if present) or relevant branding with `reggenhub-2026-frontend`.
+Replace `"name": "reggenhub-2026-frontend"` (if present) or relevant branding with `reggenhub-2026-frontend`.
 
 - [ ] **Step 3: Modify backend `package.json`**
-Replace `"name": "change-number-system-backend"` (if present) or relevant branding with `reggenhub-2026-backend`.
+Replace `"name": "reggenhub-2026-backend"` (if present) or relevant branding with `reggenhub-2026-backend`.
 
 - [ ] **Step 4: Commit**
 ```bash

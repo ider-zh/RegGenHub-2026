@@ -1,5 +1,5 @@
 {
-  "name": "backend",
+  "name": "reggenhub-2026-backend",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -25,7 +25,7 @@
     "jsonwebtoken": "^9.0.3"
   },
   "devDependencies": {
-    "jest": "^30.3.0",
+    "jest": "^30.4.2",
     "nodemon": "^3.1.14",
     "supertest": "^7.2.2"
   }

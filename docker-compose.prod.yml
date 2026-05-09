@@ -1,7 +1,7 @@
 services:
   app:
     image: crpi-yl4pb9sg5y2myg6f.cn-hangzhou.personal.cr.aliyuncs.com/9992099/change_number_system:latest
-    container_name: change-number-system
+    container_name: reggenhub-2026
     restart: unless-stopped
     ports:
       - "3000:3001"
