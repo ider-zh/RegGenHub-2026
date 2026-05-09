@@ -218,7 +218,7 @@ function updateTechClass(req, res) {
 async function requestSubsystem(req, res) {
   try {
     const { code, description, capToken } = req.body;
-    const userId = req.body.applicant_name || 'anonymous';
+    const userId = req.body.applicant_name || req.body.user_id || 'anonymous';
 
     if (!code) {
       return errorResponse(res, 400, '子系统代码不能为空');
@@ -265,7 +265,7 @@ async function requestSubsystem(req, res) {
 async function requestTechClass(req, res) {
   try {
     const { code, name, category, capToken } = req.body;
-    const userId = req.body.applicant_name || 'anonymous';
+    const userId = req.body.applicant_name || req.body.user_id || 'anonymous';
 
     if (!code) {
       return errorResponse(res, 400, '技术类别代码不能为空');

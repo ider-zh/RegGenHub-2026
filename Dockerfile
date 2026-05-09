@@ -26,9 +26,9 @@ RUN npm run build
 FROM node:24-alpine AS production
 
 # Add labels for the image
-LABEL org.opencontainers.image.title="Change-Number-System"
+LABEL org.opencontainers.image.title="RegGenHub-2026"
 LABEL org.opencontainers.image.description="Auto number system with SQLite backend"
-LABEL org.opencontainers.image.source="https://github.com/ider-zh/Change-Number-System"
+LABEL org.opencontainers.image.source="https://github.com/ider-zh/RegGenHub-2026"
 
 # Set working directory
 WORKDIR /app

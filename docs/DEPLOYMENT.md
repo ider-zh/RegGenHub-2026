@@ -9,7 +9,7 @@
 ## 项目结构
 
 ```
-Change-Number-System/
+RegGenHub-2026/
 ├── frontend/          # React 前端应用
 ├── backend/           # Node.js 后端服务
 ├── docs/              # 文档
@@ -24,7 +24,7 @@ Change-Number-System/
 
 ```bash
 git clone <repository-url>
-cd Change-Number-System
+cd RegGenHub-2026
 ```
 
 ### 2. 安装依赖

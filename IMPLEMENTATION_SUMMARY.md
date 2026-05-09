@@ -185,7 +185,7 @@
 ## 项目结构
 
 ```
-Change-Number-System/
+RegGenHub-2026/
 ├── frontend/                  # React 前端
 │   ├── src/
 │   │   ├── components/       # UI 组件

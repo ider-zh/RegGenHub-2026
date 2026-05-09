@@ -1,7 +1,0 @@
-- [ ] Task 1: Database Schema Migration
-- [ ] Task 2: Backend - API Extensions (CRUD & Proposals)
-- [ ] Task 3: Backend - Review APIs & Logic
-- [ ] Task 4: Frontend - Service & Admin Dashboard Updates
-- [ ] Task 5: Frontend - Admin Management Pages
-- [ ] Task 6: Frontend - Admin Review Page (New Metadata Tabs)
-- [ ] Task 7: Frontend - User Proposal Modals in ApplicationForm
